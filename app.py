@@ -1,11 +1,15 @@
 import csv
+import json
 import tkinter as tk
+from datetime import datetime
 from pathlib import Path
 from tkinter import messagebox, ttk
 
 
 APP_DIR = Path(__file__).resolve().parent
 DATASET_PATH = APP_DIR / "dataset" / "diagnosa_penyakit.csv"
+RIWAYAT_PATH = APP_DIR / "riwayat_diagnosa.json"
+MAKS_RIWAYAT = 10
 
 GEJALA = {
     "S01": "Demam tinggi",
@@ -156,6 +160,49 @@ def baca_dataset():
     if not baris_data:
         raise ValueError("Dataset tidak memiliki data.")
     return baris_data
+
+
+def muat_riwayat():
+    """Muat daftar riwayat diagnosa dari file JSON (kosong bila belum ada)."""
+    if not RIWAYAT_PATH.is_file():
+        return []
+    try:
+        with RIWAYAT_PATH.open("r", encoding="utf-8") as berkas:
+            riwayat = json.load(berkas)
+    except (OSError, ValueError, json.JSONDecodeError):
+        return []
+    return riwayat if isinstance(riwayat, list) else []
+
+
+def simpan_riwayat(entri):
+    """Simpan satu entri riwayat di awal daftar (maks. MAKS_RIWAYAT entri)."""
+    riwayat = muat_riwayat()
+    riwayat.insert(0, entri)
+    riwayat = riwayat[:MAKS_RIWAYAT]
+    try:
+        with RIWAYAT_PATH.open("w", encoding="utf-8") as berkas:
+            json.dump(riwayat, berkas, ensure_ascii=False, indent=2)
+    except OSError:
+        pass
+    return riwayat
+
+
+def hapus_riwayat():
+    """Hapus seluruh riwayat diagnosa yang tersimpan."""
+    try:
+        RIWAYAT_PATH.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def format_entri_riwayat(entri):
+    """Format satu entri riwayat menjadi satu baris untuk daftar."""
+    waktu = entri.get("waktu", "")
+    try:
+        waktu = datetime.fromisoformat(waktu).strftime("%d %b %Y %H:%M")
+    except (TypeError, ValueError):
+        pass
+    return f"{waktu}  -  {entri.get('penyakit', '?')} ({entri.get('skor', 0):.0%})"
 
 
 def hitung_kecocokan(gejala_dipilih, baris_data):
@@ -433,6 +480,50 @@ def buat_aplikasi(root, data_dataset):
     tombol = tk.Frame(kartu_gejala, bg=WARNA["putih"])
     tombol.grid(row=4, column=0, sticky="ew", pady=(14, 0))
 
+    tk.Label(
+        kartu_hasil, text="Riwayat diagnosa",
+        bg=WARNA["putih"], fg=WARNA["teks"],
+        font=("Segoe UI", 11, "bold"),
+    ).grid(row=7, column=0, sticky="w", pady=(16, 0, 8))
+    daftar_riwayat = tk.Listbox(
+        kartu_hasil, height=5, bg=WARNA["putih"], fg=WARNA["teks"],
+        font=("Segoe UI", 9), relief="flat",
+        highlightthickness=1, highlightbackground=WARNA["garis"],
+        selectbackground=WARNA["aksen"], selectforeground=WARNA["teks"],
+        activestyle="none",
+    )
+    daftar_riwayat.grid(row=8, column=0, sticky="nsew")
+    kartu_hasil.grid_rowconfigure(8, weight=1)
+    tombol_hapus_riwayat = tk.Button(
+        kartu_hasil, text="Hapus riwayat", bg="#EEF2F7", fg=WARNA["teks"],
+        activebackground="#E2E8F0", relief="flat", cursor="hand2",
+        font=("Segoe UI", 9), padx=12, pady=6, bd=0,
+    )
+    tombol_hapus_riwayat.grid(row=9, column=0, sticky="w", pady=(8, 0))
+
+    def muat_ulang_riwayat():
+        daftar_riwayat.delete(0, tk.END)
+        for entri in muat_riwayat():
+            daftar_riwayat.insert(tk.END, format_entri_riwayat(entri))
+
+    def buka_riwayat(_event=None):
+        try:
+            indeks = daftar_riwayat.curselection()[0]
+        except IndexError:
+            return
+        entri = muat_riwayat()[indeks]
+        for kode, var in pilihan.items():
+            var.set(kode in entri.get("gejala", []))
+        periksa()
+
+    def hapus_riwayat_tampilan():
+        hapus_riwayat()
+        muat_ulang_riwayat()
+
+    daftar_riwayat.bind("<<ListboxSelect>>", buka_riwayat)
+    tombol_hapus_riwayat.config(command=hapus_riwayat_tampilan)
+    muat_ulang_riwayat()
+
     def periksa():
         dipilih = [kode for kode, var in pilihan.items() if var.get()]
         if not dipilih:
@@ -460,6 +551,13 @@ def buat_aplikasi(root, data_dataset):
         tabel.delete(*tabel.get_children())
         for nama, nilai in hasil:
             tabel.insert("", "end", values=(nama, f"{nilai:.0%}"))
+        simpan_riwayat({
+            "waktu": datetime.now().isoformat(timespec="minutes"),
+            "gejala": dipilih,
+            "penyakit": penyakit,
+            "skor": skor,
+        })
+        muat_ulang_riwayat()
 
     def reset():
         for var in pilihan.values():
