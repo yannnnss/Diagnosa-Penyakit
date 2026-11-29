@@ -84,6 +84,32 @@ def baca_dataset():
     return baris_data
 
 
+
+def format_ringkasan_hasil(gejala_dipilih, hasil):
+    """Format ringkasan hasil pemeriksaan menjadi teks siap salin."""
+    nama_gejala = [f"{kode} - {GEJALA[kode]}" for kode in gejala_dipilih]
+    baris = [
+        "Hasil Pemeriksaan - Sahabat Sehat",
+        "",
+        "Gejala yang dipilih:",
+        *[f"- {nama}" for nama in nama_gejala],
+        "",
+    ]
+    if hasil and hasil[0][1] > 0:
+        baris.append(f"Kemungkinan teratas: {hasil[0][0]} ({hasil[0][1]:.0%})")
+        baris.append("")
+        baris.append("Urutan kecocokan:")
+        baris.extend(f"- {penyakit}: {skor:.0%}" for penyakit, skor in hasil)
+    else:
+        baris.append("Tidak ada kecocokan dengan contoh dataset.")
+    baris.extend([
+        "",
+        "Catatan: hasil ini hanya perkiraan berdasarkan kemiripan gejala "
+        "dan bukan pengganti diagnosis dokter.",
+    ])
+    return "\n".join(baris)
+
+
 def hitung_kecocokan(gejala_dipilih, baris_data):
     """Urutkan diagnosis berdasarkan kecocokan Jaccard dengan contoh dataset."""
     dipilih = set(gejala_dipilih)
@@ -354,6 +380,8 @@ def buat_aplikasi(root, data_dataset):
     tombol = tk.Frame(kartu_gejala, bg=WARNA["putih"])
     tombol.grid(row=4, column=0, sticky="ew", pady=(14, 0))
 
+    hasil_terakhir = {"gejala": [], "hasil": []}
+
     def periksa():
         dipilih = [kode for kode, var in pilihan.items() if var.get()]
         if not dipilih:
@@ -363,6 +391,8 @@ def buat_aplikasi(root, data_dataset):
             return
 
         hasil = hitung_kecocokan(dipilih, data_dataset)
+        hasil_terakhir["gejala"] = dipilih
+        hasil_terakhir["hasil"] = hasil
         if not hasil or hasil[0][1] == 0:
             label_diagnosa.config(text="Belum ada kecocokan")
             label_skor.config(text="Gejala pilihan tidak cocok dengan contoh dataset.")
@@ -376,9 +406,26 @@ def buat_aplikasi(root, data_dataset):
         for nama, nilai in hasil:
             tabel.insert("", "end", values=(nama, f"{nilai:.0%}"))
 
+    def salin_hasil():
+        if not hasil_terakhir["gejala"]:
+            messagebox.showinfo(
+                "Belum ada hasil",
+                "Lakukan pemeriksaan terlebih dahulu sebelum menyalin hasil.",
+            )
+            return
+        ringkasan = format_ringkasan_hasil(
+            hasil_terakhir["gejala"], hasil_terakhir["hasil"]
+        )
+        root.clipboard_clear()
+        root.clipboard_append(ringkasan)
+        root.update()
+        messagebox.showinfo("Hasil disalin", "Ringkasan hasil sudah disalin ke clipboard.")
+
     def reset():
         for var in pilihan.values():
             var.set(False)
+        hasil_terakhir["gejala"] = []
+        hasil_terakhir["hasil"] = []
         label_diagnosa.config(text="Belum ada hasil")
         label_skor.config(text="Pilih gejala lalu tekan Periksa.")
         tabel.delete(*tabel.get_children())
@@ -391,6 +438,12 @@ def buat_aplikasi(root, data_dataset):
     ).pack(side="left")
     tk.Button(
         tombol, text="Reset", command=reset, bg="#EEF2F7", fg=WARNA["teks"],
+        activebackground="#E2E8F0", relief="flat", cursor="hand2",
+        font=("Segoe UI", 10), padx=20, pady=11, bd=0,
+    ).pack(side="left", padx=(9, 0))
+    tk.Button(
+        tombol, text="Salin hasil", command=salin_hasil,
+        bg="#EEF2F7", fg=WARNA["teks"],
         activebackground="#E2E8F0", relief="flat", cursor="hand2",
         font=("Segoe UI", 10), padx=20, pady=11, bd=0,
     ).pack(side="left", padx=(9, 0))

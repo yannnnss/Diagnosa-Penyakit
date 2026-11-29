@@ -162,6 +162,10 @@ HTML = r"""<!doctype html>
       </div>
       <div><h3 class="section-title">Urutan kecocokan</h3></div>
       <div class="ranking" id="ranking"><div class="empty">Hasil pemeriksaan akan tampil di sini.</div></div>
+      <div class="actions">
+        <button class="secondary" id="copy" type="button">Salin hasil</button>
+        <span class="hint" id="copy-status" aria-live="polite"></span>
+      </div>
       <div class="note">Data ini merupakan simulasi untuk pembelajaran. Skor adalah kemiripan gejala, bukan probabilitas atau diagnosis medis. Konsultasikan keluhan kepada tenaga kesehatan.</div>
     </section>
   </main>
@@ -172,6 +176,54 @@ HTML = r"""<!doctype html>
     const diagnosisEl = document.querySelector("#diagnosis");
     const scoreEl = document.querySelector("#score");
     const rankingEl = document.querySelector("#ranking");
+    const copyStatusEl = document.querySelector("#copy-status");
+    let lastResult = null;
+
+    function buildSummary() {
+      if (!lastResult) return "";
+      const lines = [
+        "Hasil Pemeriksaan - Sahabat Sehat",
+        "",
+        "Gejala yang dipilih:",
+        ...lastResult.gejala.map(code => `- ${code} - ${symptoms[code] || code}`),
+        "",
+      ];
+      if (lastResult.hasil.length && lastResult.hasil[0].score > 0) {
+        lines.push(`Kemungkinan teratas: ${lastResult.hasil[0].disease} (${Math.round(lastResult.hasil[0].score * 100)}%)`);
+        lines.push("");
+        lines.push("Urutan kecocokan:");
+        for (const item of lastResult.hasil) {
+          lines.push(`- ${item.disease}: ${Math.round(item.score * 100)}%`);
+        }
+      } else {
+        lines.push("Tidak ada kecocokan dengan contoh dataset.");
+      }
+      lines.push("");
+      lines.push("Catatan: hasil ini hanya perkiraan berdasarkan kemiripan gejala dan bukan pengganti diagnosis dokter.");
+      return lines.join("\n");
+    }
+
+    async function copyResult() {
+      if (!lastResult) {
+        copyStatusEl.textContent = "Lakukan pemeriksaan terlebih dahulu.";
+        return;
+      }
+      const text = buildSummary();
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const area = document.createElement("textarea");
+        area.value = text;
+        document.body.append(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+      }
+      copyStatusEl.textContent = "Hasil disalin ke clipboard.";
+      setTimeout(() => { copyStatusEl.textContent = ""; }, 3000);
+    }
+
+    document.querySelector("#copy").addEventListener("click", copyResult);
     const selected = new Set();
     let symptoms = {};
 
@@ -246,6 +298,7 @@ HTML = r"""<!doctype html>
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Tidak dapat memproses pemeriksaan.");
         renderResults(data.hasil);
+        lastResult = { gejala: [...selected], hasil: data.hasil };
       } catch (error) {
         diagnosisEl.textContent = "Pemeriksaan gagal";
         scoreEl.textContent = error.message;
@@ -261,6 +314,8 @@ HTML = r"""<!doctype html>
       diagnosisEl.textContent = "Belum ada hasil";
       scoreEl.textContent = "Pilih gejala lalu tekan Periksa.";
       rankingEl.innerHTML = '<div class="empty">Hasil pemeriksaan akan tampil di sini.</div>';
+      lastResult = null;
+      copyStatusEl.textContent = "";
     });
 
     fetch("/api/gejala")
