@@ -108,20 +108,6 @@ HTML = r"""<!doctype html>
       border: 1px dashed #d6dfe7; border-radius: 12px; padding: 20px;
       color: var(--muted); text-align: center; font-size: 13px;
     }
-    .history { display: grid; gap: 8px; }
-    .history-item {
-      display: flex; justify-content: space-between; gap: 12px;
-      width: 100%; text-align: left; padding: 10px 12px;
-      background: #f7f9fb; border: 1px solid var(--line); border-radius: 10px;
-      font: inherit; font-size: 13px; color: var(--ink);
-    }
-    .history-item:hover { border-color: #9acfc9; background: #f0faf8; }
-    .history-item .history-score { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .history-empty { color: var(--muted); font-size: 13px; }
-    .history-clear {
-      justify-self: start; padding: 8px 12px; font-size: 12px;
-      background: #eef2f7; color: var(--ink);
-    }
     .info-penyakit { display: grid; gap: 8px; }
     .info-penyakit p { margin: 0; font-size: 13px; }
     .info-penyakit strong { font-size: 13px; }
@@ -145,6 +131,21 @@ HTML = r"""<!doctype html>
       .symptoms { grid-template-columns: 1fr; }
       .card-head { align-items: center; }
     }
+    .history { display: grid; gap: 8px; }
+    .history-item {
+      display: flex; justify-content: space-between; gap: 12px;
+      width: 100%; text-align: left; padding: 10px 12px;
+      background: #f7f9fb; border: 1px solid var(--line); border-radius: 10px;
+      font: inherit; font-size: 13px; color: var(--ink);
+    }
+    .history-item:hover { border-color: #9acfc9; background: #f0faf8; }
+    .history-item .history-score { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .history-empty { color: var(--muted); font-size: 13px; }
+    .history-clear {
+      justify-self: start; padding: 8px 12px; font-size: 12px;
+      background: #eef2f7; color: var(--ink);
+    }
+
   </style>
 </head>
 <body>
@@ -177,15 +178,15 @@ HTML = r"""<!doctype html>
         <div class="diagnosis" id="diagnosis">Belum ada hasil</div>
         <div class="score-line" id="score">Pilih gejala lalu tekan Periksa.</div>
       </div>
-      <div><h3 class="section-title">Urutan kecocokan</h3></div>
-      <div class="ranking" id="ranking"><div class="empty">Hasil pemeriksaan akan tampil di sini.</div></div>
-      <div class="info-penyakit" id="info-penyakit" aria-live="polite"></div>
-      <div class="note">Data ini merupakan simulasi untuk pembelajaran. Skor adalah kemiripan gejala, bukan probabilitas atau diagnosis medis. Hasil ini bukan pengganti diagnosis dokter — bila keluhan berlanjut atau memburuk, segera konsultasikan ke tenaga kesehatan.</div>
       <div>
         <h3 class="section-title">Riwayat diagnosa</h3>
         <div class="history" id="history"></div>
         <button class="secondary history-clear" id="clear-history" type="button">Hapus riwayat</button>
       </div>
+      <div><h3 class="section-title">Urutan kecocokan</h3></div>
+      <div class="ranking" id="ranking"><div class="empty">Hasil pemeriksaan akan tampil di sini.</div></div>
+      <div class="info-penyakit" id="info-penyakit" aria-live="polite"></div>
+      <div class="note">Data ini merupakan simulasi untuk pembelajaran. Skor adalah kemiripan gejala, bukan probabilitas atau diagnosis medis. Hasil ini bukan pengganti diagnosis dokter — bila keluhan berlanjut atau memburuk, segera konsultasikan ke tenaga kesehatan.</div>
     </section>
   </main>
   <div class="footer" id="dataset-info">Memuat dataset...</div>
@@ -195,67 +196,6 @@ HTML = r"""<!doctype html>
     const diagnosisEl = document.querySelector("#diagnosis");
     const scoreEl = document.querySelector("#score");
     const rankingEl = document.querySelector("#ranking");
-    const historyEl = document.querySelector("#history");
-    const HISTORY_KEY = "sahabatSehatRiwayat";
-    const MAX_HISTORY = 10;
-
-    function loadHistory() {
-      try {
-        const items = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-        return Array.isArray(items) ? items : [];
-      } catch {
-        return [];
-      }
-    }
-
-    function saveHistory(entry) {
-      const items = [entry, ...loadHistory()].slice(0, MAX_HISTORY);
-      try {
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
-      } catch {
-        // Penyimpanan penuh atau tidak tersedia: riwayat dilewati.
-      }
-      renderHistory();
-    }
-
-    function renderHistory() {
-      historyEl.replaceChildren();
-      const items = loadHistory();
-      if (!items.length) {
-        const empty = document.createElement("div");
-        empty.className = "history-empty";
-        empty.textContent = "Belum ada riwayat pemeriksaan.";
-        historyEl.append(empty);
-        return;
-      }
-      for (const item of items) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "history-item";
-        const label = document.createElement("span");
-        const date = new Date(item.waktu);
-        const when = Number.isNaN(date.getTime()) ? item.waktu : date.toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-        label.textContent = `${when} — ${item.penyakit}`;
-        const score = document.createElement("span");
-        score.className = "history-score";
-        score.textContent = `${Math.round(item.skor * 100)}%`;
-        button.append(label, score);
-        button.addEventListener("click", () => {
-          selected.clear();
-          for (const code of item.gejala || []) selected.add(code);
-          countEl.textContent = `${selected.size} dipilih`;
-          renderSymptoms(document.querySelector("#search").value);
-          document.querySelector("#check").click();
-        });
-        historyEl.append(button);
-      }
-    }
-
-    document.querySelector("#clear-history").addEventListener("click", () => {
-      try { localStorage.removeItem(HISTORY_KEY); } catch {}
-      renderHistory();
-    });
-    renderHistory();
     const infoEl = document.querySelector("#info-penyakit");
     const selected = new Set();
     let symptoms = {};
@@ -326,6 +266,14 @@ HTML = r"""<!doctype html>
         row.append(head, track);
         rankingEl.append(row);
       }
+      if (items.length && items[0].score > 0) {
+        saveHistory({
+          waktu: new Date().toISOString(),
+          gejala: [...selected],
+          penyakit: items[0].disease,
+          skor: items[0].score,
+        });
+      }
     }
 
     document.querySelector("#search").addEventListener("input", event => renderSymptoms(event.target.value));
@@ -347,14 +295,6 @@ HTML = r"""<!doctype html>
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Tidak dapat memproses pemeriksaan.");
         renderResults(data.hasil, data.info);
-        if (data.hasil.length && data.hasil[0].score > 0) {
-          saveHistory({
-            waktu: new Date().toISOString(),
-            gejala: [...selected],
-            penyakit: data.hasil[0].disease,
-            skor: data.hasil[0].score,
-          });
-        }
       } catch (error) {
         diagnosisEl.textContent = "Pemeriksaan gagal";
         scoreEl.textContent = error.message;
@@ -387,6 +327,69 @@ HTML = r"""<!doctype html>
       .catch(error => {
         document.querySelector("#dataset-info").textContent = error.message;
       });
+
+    const historyEl = document.querySelector("#history");
+    const HISTORY_KEY = "sahabatSehatRiwayat";
+    const MAX_HISTORY = 10;
+
+    function loadHistory() {
+      try {
+        const items = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+        return Array.isArray(items) ? items : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(entry) {
+      const items = [entry, ...loadHistory()].slice(0, MAX_HISTORY);
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+      } catch {
+        // Penyimpanan penuh atau tidak tersedia: riwayat dilewati.
+      }
+      renderHistory();
+    }
+
+    function renderHistory() {
+      historyEl.replaceChildren();
+      const items = loadHistory();
+      if (!items.length) {
+        const empty = document.createElement("div");
+        empty.className = "history-empty";
+        empty.textContent = "Belum ada riwayat pemeriksaan.";
+        historyEl.append(empty);
+        return;
+      }
+      for (const item of items) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "history-item";
+        const label = document.createElement("span");
+        const date = new Date(item.waktu);
+        const when = Number.isNaN(date.getTime()) ? item.waktu : date.toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        label.textContent = `${when} — ${item.penyakit}`;
+        const score = document.createElement("span");
+        score.className = "history-score";
+        score.textContent = `${Math.round(item.skor * 100)}%`;
+        button.append(label, score);
+        button.addEventListener("click", () => {
+          selected.clear();
+          for (const code of item.gejala || []) selected.add(code);
+          countEl.textContent = `${selected.size} dipilih`;
+          renderSymptoms(document.querySelector("#search").value);
+          document.querySelector("#check").click();
+        });
+        historyEl.append(button);
+      }
+    }
+
+    document.querySelector("#clear-history").addEventListener("click", () => {
+      try { localStorage.removeItem(HISTORY_KEY); } catch {}
+      renderHistory();
+    });
+    renderHistory();
+
   </script>
 </body>
 </html>

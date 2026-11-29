@@ -123,6 +123,44 @@ def info_penyakit(nama_penyakit):
     """Kembalikan info singkat dan saran umum untuk sebuah penyakit."""
     return INFO_PENYAKIT.get(nama_penyakit)
 
+def baca_dataset():
+    """Muat dan validasi data contoh dari folder dataset."""
+    if not DATASET_PATH.is_file():
+        raise FileNotFoundError(f"File dataset tidak ditemukan:\n{DATASET_PATH}")
+
+    kolom_gejala = list(GEJALA)
+    wajib = {"id_data", "diagnosa", *kolom_gejala}
+    with DATASET_PATH.open("r", encoding="utf-8-sig", newline="") as file_csv:
+        pembaca = csv.DictReader(file_csv)
+        if not pembaca.fieldnames or not wajib.issubset(pembaca.fieldnames):
+            raise ValueError(
+                "Kolom CSV tidak sesuai. Pastikan ada id_data, diagnosa, "
+                "dan kolom S01 sampai S20."
+            )
+
+        baris_data = []
+        for nomor_baris, baris in enumerate(pembaca, start=2):
+            if not baris.get("diagnosa"):
+                raise ValueError(f"Label diagnosa kosong pada baris {nomor_baris}.")
+            fitur = {}
+            for kode in kolom_gejala:
+                nilai = (baris.get(kode) or "").strip()
+                if nilai not in {"0", "1"}:
+                    raise ValueError(
+                        f"Nilai kolom {kode} pada baris {nomor_baris} "
+                        "harus 0 atau 1."
+                    )
+                fitur[kode] = nilai == "1"
+            baris_data.append({
+                "id_data": baris.get("id_data", ""),
+                "diagnosa": baris["diagnosa"].strip(),
+                "fitur": fitur,
+            })
+
+    if not baris_data:
+        raise ValueError("Dataset tidak memiliki data.")
+    return baris_data
+
 
 def muat_riwayat():
     """Muat daftar riwayat diagnosa dari file JSON (kosong bila belum ada)."""
@@ -165,44 +203,6 @@ def format_entri_riwayat(entri):
     except (TypeError, ValueError):
         pass
     return f"{waktu}  -  {entri.get('penyakit', '?')} ({entri.get('skor', 0):.0%})"
-
-def baca_dataset():
-    """Muat dan validasi data contoh dari folder dataset."""
-    if not DATASET_PATH.is_file():
-        raise FileNotFoundError(f"File dataset tidak ditemukan:\n{DATASET_PATH}")
-
-    kolom_gejala = list(GEJALA)
-    wajib = {"id_data", "diagnosa", *kolom_gejala}
-    with DATASET_PATH.open("r", encoding="utf-8-sig", newline="") as file_csv:
-        pembaca = csv.DictReader(file_csv)
-        if not pembaca.fieldnames or not wajib.issubset(pembaca.fieldnames):
-            raise ValueError(
-                "Kolom CSV tidak sesuai. Pastikan ada id_data, diagnosa, "
-                "dan kolom S01 sampai S20."
-            )
-
-        baris_data = []
-        for nomor_baris, baris in enumerate(pembaca, start=2):
-            if not baris.get("diagnosa"):
-                raise ValueError(f"Label diagnosa kosong pada baris {nomor_baris}.")
-            fitur = {}
-            for kode in kolom_gejala:
-                nilai = (baris.get(kode) or "").strip()
-                if nilai not in {"0", "1"}:
-                    raise ValueError(
-                        f"Nilai kolom {kode} pada baris {nomor_baris} "
-                        "harus 0 atau 1."
-                    )
-                fitur[kode] = nilai == "1"
-            baris_data.append({
-                "id_data": baris.get("id_data", ""),
-                "diagnosa": baris["diagnosa"].strip(),
-                "fitur": fitur,
-            })
-
-    if not baris_data:
-        raise ValueError("Dataset tidak memiliki data.")
-    return baris_data
 
 
 def hitung_kecocokan(gejala_dipilih, baris_data):
@@ -477,6 +477,9 @@ def buat_aplikasi(root, data_dataset):
         wraplength=340, justify="left", padx=12, pady=10,
     ).grid(row=6, column=0, sticky="new", pady=(16, 0))
 
+    tombol = tk.Frame(kartu_gejala, bg=WARNA["putih"])
+    tombol.grid(row=4, column=0, sticky="ew", pady=(14, 0))
+
     tk.Label(
         kartu_hasil, text="Riwayat diagnosa",
         bg=WARNA["putih"], fg=WARNA["teks"],
@@ -497,9 +500,6 @@ def buat_aplikasi(root, data_dataset):
         font=("Segoe UI", 9), padx=12, pady=6, bd=0,
     )
     tombol_hapus_riwayat.grid(row=9, column=0, sticky="w", pady=(8, 0))
-
-    tombol = tk.Frame(kartu_gejala, bg=WARNA["putih"])
-    tombol.grid(row=4, column=0, sticky="ew", pady=(14, 0))
 
     def muat_ulang_riwayat():
         daftar_riwayat.delete(0, tk.END)
