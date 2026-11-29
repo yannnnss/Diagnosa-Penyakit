@@ -4,7 +4,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-from app import GEJALA, hitung_kecocokan
+from app import DISCLAIMER, GEJALA, hitung_kecocokan, info_penyakit
 
 
 HOST = "127.0.0.1"
@@ -108,6 +108,9 @@ HTML = r"""<!doctype html>
       border: 1px dashed #d6dfe7; border-radius: 12px; padding: 20px;
       color: var(--muted); text-align: center; font-size: 13px;
     }
+    .info-penyakit { display: grid; gap: 8px; }
+    .info-penyakit p { margin: 0; font-size: 13px; }
+    .info-penyakit strong { font-size: 13px; }
     .note {
       margin-top: auto; padding: 13px 14px; border-radius: 11px;
       background: #fff8e8; color: #7c4a03; font-size: 12px;
@@ -162,7 +165,8 @@ HTML = r"""<!doctype html>
       </div>
       <div><h3 class="section-title">Urutan kecocokan</h3></div>
       <div class="ranking" id="ranking"><div class="empty">Hasil pemeriksaan akan tampil di sini.</div></div>
-      <div class="note">Data ini merupakan simulasi untuk pembelajaran. Skor adalah kemiripan gejala, bukan probabilitas atau diagnosis medis. Konsultasikan keluhan kepada tenaga kesehatan.</div>
+      <div class="info-penyakit" id="info-penyakit" aria-live="polite"></div>
+      <div class="note">Data ini merupakan simulasi untuk pembelajaran. Skor adalah kemiripan gejala, bukan probabilitas atau diagnosis medis. Hasil ini bukan pengganti diagnosis dokter — bila keluhan berlanjut atau memburuk, segera konsultasikan ke tenaga kesehatan.</div>
     </section>
   </main>
   <div class="footer" id="dataset-info">Memuat dataset...</div>
@@ -172,6 +176,7 @@ HTML = r"""<!doctype html>
     const diagnosisEl = document.querySelector("#diagnosis");
     const scoreEl = document.querySelector("#score");
     const rankingEl = document.querySelector("#ranking");
+    const infoEl = document.querySelector("#info-penyakit");
     const selected = new Set();
     let symptoms = {};
 
@@ -196,14 +201,30 @@ HTML = r"""<!doctype html>
       }
     }
 
-    function renderResults(items) {
+    function renderInfo(info) {
+      infoEl.replaceChildren();
+      if (!info) return;
+      const desc = document.createElement("p");
+      desc.textContent = info.deskripsi;
+      const advice = document.createElement("p");
+      const adviceLabel = document.createElement("strong");
+      adviceLabel.textContent = "Saran umum: ";
+      const adviceText = document.createElement("span");
+      adviceText.textContent = info.saran;
+      advice.append(adviceLabel, adviceText);
+      infoEl.append(desc, advice);
+    }
+
+    function renderResults(items, info) {
       rankingEl.replaceChildren();
       if (!items.length || items[0].score === 0) {
         diagnosisEl.textContent = "Belum ada kecocokan";
         scoreEl.textContent = "Gejala yang dipilih tidak cocok dengan contoh dataset.";
         rankingEl.innerHTML = '<div class="empty">Coba pilih gejala lain.</div>';
+        renderInfo(null);
         return;
       }
+      renderInfo(info);
       diagnosisEl.textContent = items[0].disease;
       scoreEl.textContent = `Kecocokan tertinggi: ${Math.round(items[0].score * 100)}%`;
       for (const item of items) {
@@ -245,7 +266,7 @@ HTML = r"""<!doctype html>
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Tidak dapat memproses pemeriksaan.");
-        renderResults(data.hasil);
+        renderResults(data.hasil, data.info);
       } catch (error) {
         diagnosisEl.textContent = "Pemeriksaan gagal";
         scoreEl.textContent = error.message;
@@ -261,6 +282,7 @@ HTML = r"""<!doctype html>
       diagnosisEl.textContent = "Belum ada hasil";
       scoreEl.textContent = "Pilih gejala lalu tekan Periksa.";
       rankingEl.innerHTML = '<div class="empty">Hasil pemeriksaan akan tampil di sini.</div>';
+      renderInfo(null);
     });
 
     fetch("/api/gejala")
@@ -342,11 +364,14 @@ def buat_server(data_dataset, port=0):
                 return
 
             hasil = hitung_kecocokan(gejala, data_dataset)
+            info = info_penyakit(hasil[0][0]) if hasil and hasil[0][1] > 0 else None
             self._kirim_json(200, {
                 "hasil": [
                     {"disease": penyakit, "score": skor}
                     for penyakit, skor in hasil
                 ],
+                "info": info,
+                "disclaimer": DISCLAIMER,
             })
 
         def log_message(self, _format, *_args):

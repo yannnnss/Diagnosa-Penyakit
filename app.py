@@ -45,6 +45,80 @@ WARNA = {
 }
 
 
+
+INFO_PENYAKIT = {
+    "DBD": {
+        "deskripsi": (
+            "Demam Berdarah Dengue (DBD) adalah penyakit akibat virus dengue "
+            "yang ditularkan nyamuk Aedes aegypti. Gejala umumnya demam tinggi, "
+            "nyeri otot dan sendi, bintik merah di kulit, serta mual."
+        ),
+        "saran": (
+            "Perbanyak minum air putih, istirahat cukup, dan pantau suhu tubuh. "
+            "Segera ke fasilitas kesehatan bila demam tidak turun setelah 2-3 hari, "
+            "muncul perdarahan, atau tubuh sangat lemas."
+        ),
+    },
+    "Influenza": {
+        "deskripsi": (
+            "Influenza adalah infeksi virus pada saluran pernapasan. Gejala umumnya "
+            "demam, batuk, pilek, sakit tenggorokan, bersin-bersin, dan badan lemas."
+        ),
+        "saran": (
+            "Istirahat yang cukup, minum air hangat, dan jaga asupan makanan. "
+            "Segera periksa ke dokter bila sesak napas, demam tinggi lebih dari "
+            "3 hari, atau kondisi memburuk."
+        ),
+    },
+    "Diabetes": {
+        "deskripsi": (
+            "Diabetes adalah kondisi ketika kadar gula darah tinggi karena tubuh "
+            "tidak cukup memproduksi atau memakai insulin dengan baik. Gejala yang "
+            "sering muncul antara lain sering haus, sering buang air kecil, berat "
+            "badan turun, dan luka sulit sembuh."
+        ),
+        "saran": (
+            "Kurangi makanan dan minuman manis, jaga pola makan teratur, dan tetap "
+            "aktif bergerak. Periksakan kadar gula darah ke fasilitas kesehatan "
+            "untuk kepastian."
+        ),
+    },
+    "Diare": {
+        "deskripsi": (
+            "Diare adalah kondisi buang air besar cair lebih sering dari biasanya, "
+            "sering disertai sakit perut, mual, dan tanda dehidrasi."
+        ),
+        "saran": (
+            "Minum oralit atau air putih yang cukup untuk mencegah dehidrasi, makan "
+            "dalam porsi kecil, dan jaga kebersihan makanan. Segera ke dokter bila "
+            "ada darah pada tinja, demam tinggi, atau tanda dehidrasi berat."
+        ),
+    },
+    "Tifus": {
+        "deskripsi": (
+            "Tifus (demam tifoid) adalah infeksi bakteri Salmonella typhi yang "
+            "biasanya menyebar lewat makanan atau air yang terkontaminasi. Gejala "
+            "umumnya demam, sakit kepala, mual, sakit perut, dan lemas."
+        ),
+        "saran": (
+            "Istirahat total, minum air matang yang cukup, dan makan makanan yang "
+            "dimasak hingga matang. Segera periksa ke dokter karena tifus "
+            "memerlukan pengobatan antibiotik dari tenaga medis."
+        ),
+    },
+}
+
+DISCLAIMER = (
+    "Hasil ini hanya perkiraan berdasarkan kemiripan gejala dan bukan "
+    "pengganti diagnosis dokter. Bila keluhan berlanjut atau memburuk, "
+    "segera konsultasikan ke tenaga kesehatan."
+)
+
+
+def info_penyakit(nama_penyakit):
+    """Kembalikan info singkat dan saran umum untuk sebuah penyakit."""
+    return INFO_PENYAKIT.get(nama_penyakit)
+
 def baca_dataset():
     """Muat dan validasi data contoh dari folder dataset."""
     if not DATASET_PATH.is_file():
@@ -340,16 +414,21 @@ def buat_aplikasi(root, data_dataset):
         font=("Segoe UI", 9), justify="left",
     )
     info_dataset.grid(row=4, column=0, sticky="w", pady=(12, 0))
+    label_info = tk.Label(
+        kartu_hasil, text="", bg=WARNA["putih"], fg=WARNA["teks"],
+        font=("Segoe UI", 10), wraplength=340, justify="left",
+    )
+    label_info.grid(row=5, column=0, sticky="w", pady=(12, 0))
     tk.Label(
         kartu_hasil,
         text=(
             "Catatan: dataset ini merupakan data simulasi untuk pembelajaran. "
             "Skor menunjukkan kemiripan gejala, bukan probabilitas atau "
-            "diagnosis medis. Konsultasikan keluhan kepada tenaga kesehatan."
+            "diagnosis medis.\n\n" + DISCLAIMER
         ),
         bg=WARNA["peringatan"], fg="#7C4A03", font=("Segoe UI", 9),
         wraplength=340, justify="left", padx=12, pady=10,
-    ).grid(row=5, column=0, sticky="new", pady=(16, 0))
+    ).grid(row=6, column=0, sticky="new", pady=(16, 0))
 
     tombol = tk.Frame(kartu_gejala, bg=WARNA["putih"])
     tombol.grid(row=4, column=0, sticky="ew", pady=(14, 0))
@@ -366,12 +445,18 @@ def buat_aplikasi(root, data_dataset):
         if not hasil or hasil[0][1] == 0:
             label_diagnosa.config(text="Belum ada kecocokan")
             label_skor.config(text="Gejala pilihan tidak cocok dengan contoh dataset.")
+            label_info.config(text="")
             tabel.delete(*tabel.get_children())
             return
 
         penyakit, skor = hasil[0]
         label_diagnosa.config(text=penyakit)
         label_skor.config(text=f"Kecocokan tertinggi: {skor:.0%}")
+        info = info_penyakit(penyakit)
+        label_info.config(
+            text=f"{info['deskripsi']}\n\nSaran umum: {info['saran']}"
+            if info else ""
+        )
         tabel.delete(*tabel.get_children())
         for nama, nilai in hasil:
             tabel.insert("", "end", values=(nama, f"{nilai:.0%}"))
@@ -381,6 +466,7 @@ def buat_aplikasi(root, data_dataset):
             var.set(False)
         label_diagnosa.config(text="Belum ada hasil")
         label_skor.config(text="Pilih gejala lalu tekan Periksa.")
+        label_info.config(text="")
         tabel.delete(*tabel.get_children())
 
     tk.Button(
