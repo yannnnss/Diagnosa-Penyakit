@@ -4,7 +4,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
-from app import GEJALA, hitung_kecocokan
+from app import DISCLAIMER, GEJALA, hitung_kecocokan, info_penyakit
 
 
 HOST = "127.0.0.1"
@@ -108,6 +108,9 @@ HTML = r"""<!doctype html>
       border: 1px dashed #d6dfe7; border-radius: 12px; padding: 20px;
       color: var(--muted); text-align: center; font-size: 13px;
     }
+    .info-penyakit { display: grid; gap: 8px; }
+    .info-penyakit p { margin: 0; font-size: 13px; }
+    .info-penyakit strong { font-size: 13px; }
     .note {
       margin-top: auto; padding: 13px 14px; border-radius: 11px;
       background: #fff8e8; color: #7c4a03; font-size: 12px;
@@ -128,6 +131,21 @@ HTML = r"""<!doctype html>
       .symptoms { grid-template-columns: 1fr; }
       .card-head { align-items: center; }
     }
+    .history { display: grid; gap: 8px; }
+    .history-item {
+      display: flex; justify-content: space-between; gap: 12px;
+      width: 100%; text-align: left; padding: 10px 12px;
+      background: #f7f9fb; border: 1px solid var(--line); border-radius: 10px;
+      font: inherit; font-size: 13px; color: var(--ink);
+    }
+    .history-item:hover { border-color: #9acfc9; background: #f0faf8; }
+    .history-item .history-score { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .history-empty { color: var(--muted); font-size: 13px; }
+    .history-clear {
+      justify-self: start; padding: 8px 12px; font-size: 12px;
+      background: #eef2f7; color: var(--ink);
+    }
+
   </style>
 </head>
 <body>
@@ -160,13 +178,19 @@ HTML = r"""<!doctype html>
         <div class="diagnosis" id="diagnosis">Belum ada hasil</div>
         <div class="score-line" id="score">Pilih gejala lalu tekan Periksa.</div>
       </div>
+      <div>
+        <h3 class="section-title">Riwayat diagnosa</h3>
+        <div class="history" id="history"></div>
+        <button class="secondary history-clear" id="clear-history" type="button">Hapus riwayat</button>
+      </div>
       <div><h3 class="section-title">Urutan kecocokan</h3></div>
-      <div class="ranking" id="ranking"><div class="empty">Hasil pemeriksaan akan tampil di sini.</div></div>
       <div class="actions">
         <button class="secondary" id="copy" type="button">Salin hasil</button>
         <span class="hint" id="copy-status" aria-live="polite"></span>
       </div>
-      <div class="note">Data ini merupakan simulasi untuk pembelajaran. Skor adalah kemiripan gejala, bukan probabilitas atau diagnosis medis. Konsultasikan keluhan kepada tenaga kesehatan.</div>
+      <div class="ranking" id="ranking"><div class="empty">Hasil pemeriksaan akan tampil di sini.</div></div>
+      <div class="info-penyakit" id="info-penyakit" aria-live="polite"></div>
+      <div class="note">Data ini merupakan simulasi untuk pembelajaran. Skor adalah kemiripan gejala, bukan probabilitas atau diagnosis medis. Hasil ini bukan pengganti diagnosis dokter — bila keluhan berlanjut atau memburuk, segera konsultasikan ke tenaga kesehatan.</div>
     </section>
   </main>
   <div class="footer" id="dataset-info">Memuat dataset...</div>
@@ -176,6 +200,10 @@ HTML = r"""<!doctype html>
     const diagnosisEl = document.querySelector("#diagnosis");
     const scoreEl = document.querySelector("#score");
     const rankingEl = document.querySelector("#ranking");
+    const infoEl = document.querySelector("#info-penyakit");
+    const selected = new Set();
+    let symptoms = {};
+
     const copyStatusEl = document.querySelector("#copy-status");
     let lastResult = null;
 
@@ -224,8 +252,6 @@ HTML = r"""<!doctype html>
     }
 
     document.querySelector("#copy").addEventListener("click", copyResult);
-    const selected = new Set();
-    let symptoms = {};
 
     function renderSymptoms(query = "") {
       symptomsEl.replaceChildren();
@@ -248,14 +274,30 @@ HTML = r"""<!doctype html>
       }
     }
 
-    function renderResults(items) {
+    function renderInfo(info) {
+      infoEl.replaceChildren();
+      if (!info) return;
+      const desc = document.createElement("p");
+      desc.textContent = info.deskripsi;
+      const advice = document.createElement("p");
+      const adviceLabel = document.createElement("strong");
+      adviceLabel.textContent = "Saran umum: ";
+      const adviceText = document.createElement("span");
+      adviceText.textContent = info.saran;
+      advice.append(adviceLabel, adviceText);
+      infoEl.append(desc, advice);
+    }
+
+    function renderResults(items, info) {
       rankingEl.replaceChildren();
       if (!items.length || items[0].score === 0) {
         diagnosisEl.textContent = "Belum ada kecocokan";
         scoreEl.textContent = "Gejala yang dipilih tidak cocok dengan contoh dataset.";
         rankingEl.innerHTML = '<div class="empty">Coba pilih gejala lain.</div>';
+        renderInfo(null);
         return;
       }
+      renderInfo(info);
       diagnosisEl.textContent = items[0].disease;
       scoreEl.textContent = `Kecocokan tertinggi: ${Math.round(items[0].score * 100)}%`;
       for (const item of items) {
@@ -276,6 +318,15 @@ HTML = r"""<!doctype html>
         track.append(fill);
         row.append(head, track);
         rankingEl.append(row);
+        lastResult = { gejala: [...selected], hasil: items };
+      }
+      if (items.length && items[0].score > 0) {
+        saveHistory({
+          waktu: new Date().toISOString(),
+          gejala: [...selected],
+          penyakit: items[0].disease,
+          skor: items[0].score,
+        });
       }
     }
 
@@ -297,8 +348,7 @@ HTML = r"""<!doctype html>
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || "Tidak dapat memproses pemeriksaan.");
-        renderResults(data.hasil);
-        lastResult = { gejala: [...selected], hasil: data.hasil };
+        renderResults(data.hasil, data.info);
       } catch (error) {
         diagnosisEl.textContent = "Pemeriksaan gagal";
         scoreEl.textContent = error.message;
@@ -313,9 +363,10 @@ HTML = r"""<!doctype html>
       renderSymptoms(document.querySelector("#search").value);
       diagnosisEl.textContent = "Belum ada hasil";
       scoreEl.textContent = "Pilih gejala lalu tekan Periksa.";
-      rankingEl.innerHTML = '<div class="empty">Hasil pemeriksaan akan tampil di sini.</div>';
       lastResult = null;
       copyStatusEl.textContent = "";
+      rankingEl.innerHTML = '<div class="empty">Hasil pemeriksaan akan tampil di sini.</div>';
+      renderInfo(null);
     });
 
     fetch("/api/gejala")
@@ -332,6 +383,69 @@ HTML = r"""<!doctype html>
       .catch(error => {
         document.querySelector("#dataset-info").textContent = error.message;
       });
+
+    const historyEl = document.querySelector("#history");
+    const HISTORY_KEY = "sahabatSehatRiwayat";
+    const MAX_HISTORY = 10;
+
+    function loadHistory() {
+      try {
+        const items = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+        return Array.isArray(items) ? items : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(entry) {
+      const items = [entry, ...loadHistory()].slice(0, MAX_HISTORY);
+      try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+      } catch {
+        // Penyimpanan penuh atau tidak tersedia: riwayat dilewati.
+      }
+      renderHistory();
+    }
+
+    function renderHistory() {
+      historyEl.replaceChildren();
+      const items = loadHistory();
+      if (!items.length) {
+        const empty = document.createElement("div");
+        empty.className = "history-empty";
+        empty.textContent = "Belum ada riwayat pemeriksaan.";
+        historyEl.append(empty);
+        return;
+      }
+      for (const item of items) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "history-item";
+        const label = document.createElement("span");
+        const date = new Date(item.waktu);
+        const when = Number.isNaN(date.getTime()) ? item.waktu : date.toLocaleString("id-ID", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+        label.textContent = `${when} — ${item.penyakit}`;
+        const score = document.createElement("span");
+        score.className = "history-score";
+        score.textContent = `${Math.round(item.skor * 100)}%`;
+        button.append(label, score);
+        button.addEventListener("click", () => {
+          selected.clear();
+          for (const code of item.gejala || []) selected.add(code);
+          countEl.textContent = `${selected.size} dipilih`;
+          renderSymptoms(document.querySelector("#search").value);
+          document.querySelector("#check").click();
+        });
+        historyEl.append(button);
+      }
+    }
+
+    document.querySelector("#clear-history").addEventListener("click", () => {
+      try { localStorage.removeItem(HISTORY_KEY); } catch {}
+      renderHistory();
+    });
+    renderHistory();
+
   </script>
 </body>
 </html>
@@ -397,11 +511,14 @@ def buat_server(data_dataset, port=0):
                 return
 
             hasil = hitung_kecocokan(gejala, data_dataset)
+            info = info_penyakit(hasil[0][0]) if hasil and hasil[0][1] > 0 else None
             self._kirim_json(200, {
                 "hasil": [
                     {"disease": penyakit, "score": skor}
                     for penyakit, skor in hasil
                 ],
+                "info": info,
+                "disclaimer": DISCLAIMER,
             })
 
         def log_message(self, _format, *_args):
