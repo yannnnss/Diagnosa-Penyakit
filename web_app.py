@@ -184,6 +184,10 @@ HTML = r"""<!doctype html>
         <button class="secondary history-clear" id="clear-history" type="button">Hapus riwayat</button>
       </div>
       <div><h3 class="section-title">Urutan kecocokan</h3></div>
+      <div class="actions">
+        <button class="secondary" id="copy" type="button">Salin hasil</button>
+        <span class="hint" id="copy-status" aria-live="polite"></span>
+      </div>
       <div class="ranking" id="ranking"><div class="empty">Hasil pemeriksaan akan tampil di sini.</div></div>
       <div class="info-penyakit" id="info-penyakit" aria-live="polite"></div>
       <div class="note">Data ini merupakan simulasi untuk pembelajaran. Skor adalah kemiripan gejala, bukan probabilitas atau diagnosis medis. Hasil ini bukan pengganti diagnosis dokter — bila keluhan berlanjut atau memburuk, segera konsultasikan ke tenaga kesehatan.</div>
@@ -199,6 +203,55 @@ HTML = r"""<!doctype html>
     const infoEl = document.querySelector("#info-penyakit");
     const selected = new Set();
     let symptoms = {};
+
+    const copyStatusEl = document.querySelector("#copy-status");
+    let lastResult = null;
+
+    function buildSummary() {
+      if (!lastResult) return "";
+      const lines = [
+        "Hasil Pemeriksaan - Sahabat Sehat",
+        "",
+        "Gejala yang dipilih:",
+        ...lastResult.gejala.map(code => `- ${code} - ${symptoms[code] || code}`),
+        "",
+      ];
+      if (lastResult.hasil.length && lastResult.hasil[0].score > 0) {
+        lines.push(`Kemungkinan teratas: ${lastResult.hasil[0].disease} (${Math.round(lastResult.hasil[0].score * 100)}%)`);
+        lines.push("");
+        lines.push("Urutan kecocokan:");
+        for (const item of lastResult.hasil) {
+          lines.push(`- ${item.disease}: ${Math.round(item.score * 100)}%`);
+        }
+      } else {
+        lines.push("Tidak ada kecocokan dengan contoh dataset.");
+      }
+      lines.push("");
+      lines.push("Catatan: hasil ini hanya perkiraan berdasarkan kemiripan gejala dan bukan pengganti diagnosis dokter.");
+      return lines.join("\n");
+    }
+
+    async function copyResult() {
+      if (!lastResult) {
+        copyStatusEl.textContent = "Lakukan pemeriksaan terlebih dahulu.";
+        return;
+      }
+      const text = buildSummary();
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const area = document.createElement("textarea");
+        area.value = text;
+        document.body.append(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+      }
+      copyStatusEl.textContent = "Hasil disalin ke clipboard.";
+      setTimeout(() => { copyStatusEl.textContent = ""; }, 3000);
+    }
+
+    document.querySelector("#copy").addEventListener("click", copyResult);
 
     function renderSymptoms(query = "") {
       symptomsEl.replaceChildren();
@@ -265,6 +318,15 @@ HTML = r"""<!doctype html>
         track.append(fill);
         row.append(head, track);
         rankingEl.append(row);
+        lastResult = { gejala: [...selected], hasil: items };
+      }
+      if (items.length && items[0].score > 0) {
+        saveHistory({
+          waktu: new Date().toISOString(),
+          gejala: [...selected],
+          penyakit: items[0].disease,
+          skor: items[0].score,
+        });
       }
       if (items.length && items[0].score > 0) {
         saveHistory({
@@ -309,6 +371,8 @@ HTML = r"""<!doctype html>
       renderSymptoms(document.querySelector("#search").value);
       diagnosisEl.textContent = "Belum ada hasil";
       scoreEl.textContent = "Pilih gejala lalu tekan Periksa.";
+      lastResult = null;
+      copyStatusEl.textContent = "";
       rankingEl.innerHTML = '<div class="empty">Hasil pemeriksaan akan tampil di sini.</div>';
       renderInfo(null);
     });
