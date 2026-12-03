@@ -19,15 +19,34 @@ HTML = r"""<!doctype html>
     :root {
       color-scheme: light;
       --ink: #162a3a; --muted: #718096; --teal: #087f8c;
-      --teal-dark: #066875; --line: #e6ebf0; --canvas: #f5f7fa;
-      --mint: #e5f5f3; --white: #fff;
+      --teal-dark: #066875; --teal-hover: #066875; --line: #e6ebf0; --canvas: #f5f7fa;
+      --mint: #e5f5f3; --white: #fff; --surface2: #f7f9fb;
+      --btn-secondary: #eef2f7; --track-bg: #edf1f4;
+      --note-bg: #fff8e8; --note-ink: #7c4a03;
+      --hero-bg: linear-gradient(135deg, #e5f5f3, #f2faf8); --hero-border: #d7eeea;
+      --symptom-checked-bg: #f0faf8; --header-bg: #102b3f; --hover-border: #9acfc9;
+    }
+    body.dark {
+      color-scheme: dark;
+      --ink: #e6eef4; --muted: #9db4c0; --teal: #1b8a7d;
+      --teal-dark: #7fd6c9; --teal-hover: #157064; --line: #2a4256; --canvas: #0f1c26;
+      --mint: #14363f; --white: #16283a; --surface2: #1d3247;
+      --btn-secondary: #22394e; --track-bg: #24394c;
+      --note-bg: #3a2f14; --note-ink: #ffd9a0;
+      --hero-bg: linear-gradient(135deg, #14363f, #102b3f); --hero-border: #1e4a56;
+      --symptom-checked-bg: #14363f; --header-bg: #0b1e2b; --hover-border: #4db8ac;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0; background: var(--canvas); color: var(--ink);
       font: 15px/1.5 "Segoe UI", Inter, system-ui, -apple-system, sans-serif;
     }
-    header { background: #102b3f; color: white; }
+    header { background: var(--header-bg); color: white; }
+    .top-actions { display: flex; align-items: center; gap: 10px; }
+    .theme-toggle {
+      background: transparent; color: white; border: 1px solid #315064;
+      border-radius: 10px; padding: 9px 12px; font-size: 15px;
+    }
     .topbar {
       max-width: 1180px; margin: auto; padding: 24px 28px;
       display: flex; align-items: center; justify-content: space-between; gap: 20px;
@@ -63,7 +82,7 @@ HTML = r"""<!doctype html>
     }
     .search {
       width: 100%; margin: 18px 0 13px; padding: 12px 14px;
-      color: var(--ink); background: #f7f9fb; border: 1px solid var(--line);
+      color: var(--ink); background: var(--surface2); border: 1px solid var(--line);
       border-radius: 11px; font: inherit; outline: none;
     }
     .search:focus { border-color: #58b9b2; box-shadow: 0 0 0 3px rgba(8,127,140,.1); }
@@ -76,8 +95,8 @@ HTML = r"""<!doctype html>
       padding: 12px 11px; border: 1px solid var(--line); border-radius: 11px;
       cursor: pointer; transition: background .15s, border-color .15s, transform .15s;
     }
-    .symptom:hover { border-color: #9acfc9; transform: translateY(-1px); }
-    .symptom:has(input:checked) { border-color: var(--teal); background: #f0faf8; }
+    .symptom:hover { border-color: var(--hover-border); transform: translateY(-1px); }
+    .symptom:has(input:checked) { border-color: var(--teal); background: var(--symptom-checked-bg); }
     .symptom input { accent-color: var(--teal); margin: 3px 0 0; }
     .symptom span { font-size: 13px; line-height: 1.35; }
     .actions { display: flex; gap: 10px; margin-top: 19px; }
@@ -88,12 +107,12 @@ HTML = r"""<!doctype html>
     }
     button:hover { transform: translateY(-1px); }
     .primary { background: var(--teal); color: white; }
-    .primary:hover { background: var(--teal-dark); }
-    .secondary { color: var(--ink); background: #eef2f7; }
+    .primary:hover { background: var(--teal-hover); }
+    .secondary { color: var(--ink); background: var(--btn-secondary); }
     .results { display: flex; flex-direction: column; gap: 18px; }
     .hero-result {
-      background: linear-gradient(135deg, #e5f5f3, #f2faf8);
-      border: 1px solid #d7eeea; border-radius: 14px; padding: 18px;
+      background: var(--hero-bg);
+      border: 1px solid var(--hero-border); border-radius: 14px; padding: 18px;
     }
     .eyebrow { color: var(--teal-dark); font-size: 10px; font-weight: 800; letter-spacing: 1px; }
     .diagnosis { margin: 8px 0 3px; font-size: 24px; letter-spacing: -.5px; }
@@ -102,10 +121,10 @@ HTML = r"""<!doctype html>
     .ranking { display: grid; gap: 13px; }
     .rank-head { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; }
     .rank-score { color: var(--muted); font-variant-numeric: tabular-nums; }
-    .track { height: 7px; margin-top: 7px; overflow: hidden; background: #edf1f4; border-radius: 99px; }
+    .track { height: 7px; margin-top: 7px; overflow: hidden; background: var(--track-bg); border-radius: 99px; }
     .fill { height: 100%; background: var(--teal); border-radius: inherit; transition: width .25s; }
     .empty {
-      border: 1px dashed #d6dfe7; border-radius: 12px; padding: 20px;
+      border: 1px dashed var(--line); border-radius: 12px; padding: 20px;
       color: var(--muted); text-align: center; font-size: 13px;
     }
     .info-penyakit { display: grid; gap: 8px; }
@@ -113,7 +132,7 @@ HTML = r"""<!doctype html>
     .info-penyakit strong { font-size: 13px; }
     .note {
       margin-top: auto; padding: 13px 14px; border-radius: 11px;
-      background: #fff8e8; color: #7c4a03; font-size: 12px;
+      background: var(--note-bg); color: var(--note-ink); font-size: 12px;
     }
     .footer { max-width: 1180px; margin: -17px auto 0; padding: 0 28px 24px; color: var(--muted); font-size: 12px; }
     @media (max-width: 800px) {
@@ -135,15 +154,15 @@ HTML = r"""<!doctype html>
     .history-item {
       display: flex; justify-content: space-between; gap: 12px;
       width: 100%; text-align: left; padding: 10px 12px;
-      background: #f7f9fb; border: 1px solid var(--line); border-radius: 10px;
+      background: var(--surface2); border: 1px solid var(--line); border-radius: 10px;
       font: inherit; font-size: 13px; color: var(--ink);
     }
-    .history-item:hover { border-color: #9acfc9; background: #f0faf8; }
+    .history-item:hover { border-color: var(--hover-border); background: var(--symptom-checked-bg); }
     .history-item .history-score { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
     .history-empty { color: var(--muted); font-size: 13px; }
     .history-clear {
       justify-self: start; padding: 8px 12px; font-size: 12px;
-      background: #eef2f7; color: var(--ink);
+      background: var(--btn-secondary); color: var(--ink);
     }
 
   </style>
@@ -155,7 +174,10 @@ HTML = r"""<!doctype html>
         <div class="brand-icon" aria-hidden="true">✚</div>
         <div><h1>Sahabat Sehat</h1><div class="subtitle">Pemeriksaan gejala berbasis dataset</div></div>
       </div>
-      <div class="status">● DATASET AKTIF</div>
+      <div class="top-actions">
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Ganti tema gelap atau terang">🌙</button>
+        <div class="status">● DATASET AKTIF</div>
+      </div>
     </div>
   </header>
   <main>
@@ -206,6 +228,21 @@ HTML = r"""<!doctype html>
 
     const copyStatusEl = document.querySelector("#copy-status");
     let lastResult = null;
+
+    const themeToggle = document.querySelector("#theme-toggle");
+    const THEME_KEY = "sahabatSehatTema";
+    function terapkanTema(tema) {
+      document.body.classList.toggle("dark", tema === "gelap");
+      themeToggle.textContent = tema === "gelap" ? "☀️" : "🌙";
+    }
+    let temaAwal = "terang";
+    try { temaAwal = localStorage.getItem(THEME_KEY) || "terang"; } catch {}
+    terapkanTema(temaAwal);
+    themeToggle.addEventListener("click", () => {
+      const tema = document.body.classList.contains("dark") ? "terang" : "gelap";
+      terapkanTema(tema);
+      try { localStorage.setItem(THEME_KEY, tema); } catch {}
+    });
 
     function buildSummary() {
       if (!lastResult) return "";
