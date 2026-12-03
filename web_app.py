@@ -186,6 +186,7 @@ HTML = r"""<!doctype html>
       <div><h3 class="section-title">Urutan kecocokan</h3></div>
       <div class="actions">
         <button class="secondary" id="copy" type="button">Salin hasil</button>
+        <button class="secondary" id="simpan-txt" type="button">Simpan .txt</button>
         <span class="hint" id="copy-status" aria-live="polite"></span>
       </div>
       <div class="ranking" id="ranking"><div class="empty">Hasil pemeriksaan akan tampil di sini.</div></div>
@@ -252,6 +253,28 @@ HTML = r"""<!doctype html>
     }
 
     document.querySelector("#copy").addEventListener("click", copyResult);
+
+    function simpanTxt() {
+      if (!lastResult) {
+        copyStatusEl.textContent = "Lakukan pemeriksaan terlebih dahulu.";
+        return;
+      }
+      const text = buildSummary();
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const stamp = new Date().toISOString().slice(0, 16).replace("T", "_").replace(":", "");
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `hasil-diagnosa-${stamp}.txt`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      copyStatusEl.textContent = "Hasil disimpan sebagai file .txt.";
+      setTimeout(() => { copyStatusEl.textContent = ""; }, 3000);
+    }
+
+    document.querySelector("#simpan-txt").addEventListener("click", simpanTxt);
 
     function renderSymptoms(query = "") {
       symptomsEl.replaceChildren();
