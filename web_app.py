@@ -388,14 +388,6 @@ HTML = r"""<!doctype html>
           skor: items[0].score,
         });
       }
-      if (items.length && items[0].score > 0) {
-        saveHistory({
-          waktu: new Date().toISOString(),
-          gejala: [...selected],
-          penyakit: items[0].disease,
-          skor: items[0].score,
-        });
-      }
     }
 
     document.querySelector("#search").addEventListener("input", event => renderSymptoms(event.target.value));
