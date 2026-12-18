@@ -555,7 +555,7 @@ def buat_aplikasi(root, data_dataset):
         entri = muat_riwayat()[indeks]
         for kode, var in pilihan.items():
             var.set(kode in entri.get("gejala", []))
-        periksa()
+        periksa(simpan=False)
 
     def hapus_riwayat_tampilan():
         hapus_riwayat()
@@ -565,7 +565,7 @@ def buat_aplikasi(root, data_dataset):
     tombol_hapus_riwayat.config(command=hapus_riwayat_tampilan)
     muat_ulang_riwayat()
 
-    def periksa():
+    def periksa(simpan=True):
         dipilih = [kode for kode, var in pilihan.items() if var.get()]
         if not dipilih:
             messagebox.showinfo(
@@ -594,13 +594,14 @@ def buat_aplikasi(root, data_dataset):
         tabel.delete(*tabel.get_children())
         for nama, nilai in hasil:
             tabel.insert("", "end", values=(nama, f"{nilai:.0%}"))
-        simpan_riwayat({
-            "waktu": datetime.now().isoformat(timespec="minutes"),
-            "gejala": dipilih,
-            "penyakit": penyakit,
-            "skor": skor,
-        })
-        muat_ulang_riwayat()
+        if simpan:
+            simpan_riwayat({
+                "waktu": datetime.now().isoformat(timespec="minutes"),
+                "gejala": dipilih,
+                "penyakit": penyakit,
+                "skor": skor,
+            })
+            muat_ulang_riwayat()
 
     def reset():
         for var in pilihan.values():
